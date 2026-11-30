@@ -42,26 +42,64 @@ vim.keymap.set("n", "<leader>gg", function()
     vim.notify("Failed to start git fetch", vim.log.levels.ERROR)
   end
 end, { desc = "[G]it Fetch" })
+local function oil_target()
+  local ok, oil = pcall(require, "oil")
+  if not ok then
+    return nil
+  end
+  local dir = oil.get_current_dir()
+  local entry = oil.get_cursor_entry()
+  if not dir then
+    return nil
+  end
+  return vim.fs.normalize(entry and (dir .. entry.name) or dir)
+end
+
+-- Path of the git target: the oil entry under the cursor, or the current file.
+local function git_target()
+  local path
+  if vim.bo.filetype == "oil" then
+    path = oil_target()
+  elseif vim.bo.filetype == "netrw" then
+    path = vim.fn.expand("%:p")
+  else
+    path = vim.api.nvim_buf_get_name(0)
+  end
+  if not path or path == "" then
+    path = vim.fn.getcwd()
+  end
+  return path
+end
+
 local function is_dir_buf()
-  return vim.bo.filetype == "netrw" or vim.bo.filetype == "oil" or
+  return vim.bo.filetype == "netrw" or
       vim.fn.isdirectory(vim.api.nvim_buf_get_name(0) or "") == 1
 end
 
 vim.keymap.set("n", "<leader>gL", function()
-  if is_dir_buf() then
+  local path = git_target()
+  if vim.fn.isdirectory(path) == 1 then
     vim.cmd("G log")
   else
-    vim.cmd("G log --follow -- " .. vim.fn.fnameescape(vim.fn.expand("%:p")))
+    vim.cmd("G log --follow -- " .. vim.fn.fnameescape(path))
   end
 end, { desc = "[G]it [L]og" })
 vim.keymap.set("n", "<leader>gl", function()
-  if is_dir_buf() then
+  local path = git_target()
+  if vim.fn.isdirectory(path) == 1 then
     vim.cmd("G log --graph --oneline --decorate")
   else
-    vim.cmd("G log --follow --graph --oneline --decorate -- " .. vim.fn.fnameescape(vim.fn.expand("%:p")))
+    vim.cmd("G log --follow --graph --oneline --decorate -- " .. vim.fn.fnameescape(path))
   end
 end, { desc = "[G]it [l]og Graph" })
-vim.keymap.set("n", "<leader>gB", "<cmd>G blame<CR>", { desc = "[G]it [B]lame" })
+vim.keymap.set("n", "<leader>gB", function()
+  local path = git_target()
+  if vim.fn.isdirectory(path) == 1 then
+    vim.notify("Select a file to blame", vim.log.levels.INFO)
+    return
+  end
+  vim.cmd("G blame -- " .. vim.fn.fnameescape(path))
+end, { desc = "[G]it [B]lame" })
 vim.keymap.set("n", "<leader>gm", function()
   local root = vim.fn.FugitiveWorkTree()
   if root == "" then
@@ -92,7 +130,14 @@ vim.keymap.set("n", "<leader>gd", function()
     prev = "HEAD"
     commit = "."
   end
-  if not is_dir_buf() then
+  if ft == "oil" then
+    local path = git_target()
+    if vim.fn.isdirectory(path) == 0 then
+      vim.cmd("split " .. vim.fn.fnameescape(path))
+      vim.cmd("Gvdiffsplit " .. prev)
+      return
+    end
+  elseif not is_dir_buf() then
     vim.cmd("Gvdiffsplit " .. prev)
     return
   end
