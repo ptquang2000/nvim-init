@@ -114,17 +114,20 @@ local function git_on(path, args)
   end
 end
 
-local function git_log(extra)
+-- --follow tracks renames of one file, but git does not rewrite parents for
+-- it, so with --graph it prints "..." lines and broken lanes. Use it only
+-- in the plain log.
+local function git_log(extra, follow)
   local path = git_target()
-  local follow = is_dir(path) and "" or "--follow "
-  git_on(path, "log " .. follow .. extra .. "-- " .. vim.fn.fnameescape(path))
+  local opt = (follow and not is_dir(path)) and "--follow " or ""
+  git_on(path, "log " .. opt .. extra .. "-- " .. vim.fn.fnameescape(path))
 end
 
 vim.keymap.set("n", "<leader>gL", function()
-  git_log("")
+  git_log("", true)
 end, { desc = "[G]it [L]og" })
 vim.keymap.set("n", "<leader>gl", function()
-  git_log("--graph --oneline --decorate ")
+  git_log("--graph --oneline --decorate ", false)
 end, { desc = "[G]it [l]og Graph" })
 vim.keymap.set("n", "<leader>gB", function()
   local path = git_target()
