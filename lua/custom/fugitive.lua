@@ -42,63 +42,97 @@ vim.keymap.set("n", "<leader>gg", function()
     vim.notify("Failed to start git fetch", vim.log.levels.ERROR)
   end
 end, { desc = "[G]it Fetch" })
-local function oil_target()
-  local ok, oil = pcall(require, "oil")
-  if not ok then
+-- The file under the cursor in a directory browser, or the browsed directory.
+local function browser_target()
+  local ft = vim.bo.filetype
+  local dir, name
+  if ft == "oil" then
+    local ok, oil = pcall(require, "oil")
+    if not ok then
+      return nil
+    end
+    dir = oil.get_current_dir()
+    local entry = oil.get_cursor_entry()
+    name = entry and entry.type == "file" and entry.name or nil
+  else
+    dir = vim.b.netrw_curdir or vim.fn.expand("%:p")
+    local ok, word = pcall(vim.fn["netrw#Call"], "NetrwGetWord")
+    name = ok and word or nil
+  end
+  if not dir or dir == "" then
     return nil
   end
-  local dir = oil.get_current_dir()
-  local entry = oil.get_cursor_entry()
-  if not dir then
-    return nil
+  dir = vim.fs.normalize(dir)
+  if name and name ~= "" then
+    local file = vim.fs.joinpath(dir, name)
+    if vim.fn.filereadable(file) == 1 then
+      return file
+    end
   end
-  return vim.fs.normalize(entry and (dir .. entry.name) or dir)
+  return dir
 end
 
--- Path of the git target: the oil entry under the cursor, or the current file.
+-- Git target: in oil or netrw, the file under the cursor or else the browsed
+-- directory; in a log or blame buffer, the target it was opened for; else the
+-- buffer's file. Falls back to the current working directory.
 local function git_target()
+  local ft = vim.bo.filetype
   local path
-  if vim.bo.filetype == "oil" then
-    path = oil_target()
-  elseif vim.bo.filetype == "netrw" then
-    path = vim.fn.expand("%:p")
+  if ft == "oil" or ft == "netrw" then
+    path = browser_target()
+  elseif vim.b.git_target then
+    path = vim.b.git_target
   else
     path = vim.api.nvim_buf_get_name(0)
+    if path:match("^%a+://") then
+      path = nil
+    end
   end
   if not path or path == "" then
     path = vim.fn.getcwd()
   end
-  return path
+  return vim.fs.normalize(path)
 end
 
-local function is_dir_buf()
-  return vim.bo.filetype == "netrw" or
-      vim.fn.isdirectory(vim.api.nvim_buf_get_name(0) or "") == 1
+local function is_dir(path)
+  return vim.fn.isdirectory(path) == 1
+end
+
+-- Run :Git in the repository that holds `path`, and remember the target in
+-- the buffer the command opens.
+local function git_on(path, args)
+  local gitdir = vim.fn.FugitiveExtractGitDir(path)
+  if gitdir == "" then
+    vim.notify("Not a git repository: " .. path, vim.log.levels.WARN)
+    return
+  end
+  local cmd = vim.fn["fugitive#Command"](vim.fn.line("."), -1, 0, 0, "", args, gitdir)
+  local buf = vim.api.nvim_get_current_buf()
+  vim.cmd(cmd)
+  if vim.api.nvim_get_current_buf() ~= buf then
+    vim.b.git_target = path
+  end
+end
+
+local function git_log(extra)
+  local path = git_target()
+  local follow = is_dir(path) and "" or "--follow "
+  git_on(path, "log " .. follow .. extra .. "-- " .. vim.fn.fnameescape(path))
 end
 
 vim.keymap.set("n", "<leader>gL", function()
-  local path = git_target()
-  if vim.fn.isdirectory(path) == 1 then
-    vim.cmd("G log")
-  else
-    vim.cmd("G log --follow -- " .. vim.fn.fnameescape(path))
-  end
+  git_log("")
 end, { desc = "[G]it [L]og" })
 vim.keymap.set("n", "<leader>gl", function()
-  local path = git_target()
-  if vim.fn.isdirectory(path) == 1 then
-    vim.cmd("G log --graph --oneline --decorate")
-  else
-    vim.cmd("G log --follow --graph --oneline --decorate -- " .. vim.fn.fnameescape(path))
-  end
+  git_log("--graph --oneline --decorate ")
 end, { desc = "[G]it [l]og Graph" })
 vim.keymap.set("n", "<leader>gB", function()
   local path = git_target()
-  if vim.fn.isdirectory(path) == 1 then
+  if is_dir(path) then
     vim.notify("Select a file to blame", vim.log.levels.INFO)
     return
   end
-  vim.cmd("G blame -- " .. vim.fn.fnameescape(path))
+  git_on(path, "blame -- " .. vim.fn.fnameescape(path))
 end, { desc = "[G]it [B]lame" })
 vim.keymap.set("n", "<leader>gm", function()
   local root = vim.fn.FugitiveWorkTree()
@@ -119,42 +153,54 @@ vim.keymap.set("n", "<leader>gm", function()
     vim.api.nvim_feedkeys(":Git submodule update --init --recursive", "n", false)
   end
 end, { desc = "[G]it [S]ubmodule Update" })
+
+-- In a log or blame buffer: the commit under the cursor against its parent.
+-- Elsewhere: the work tree against HEAD. A file target opens a diff split; a
+-- directory target lists its changed files in the quickfix list.
 vim.keymap.set("n", "<leader>gd", function()
   local ft = vim.bo.filetype
-  local prev, commit
+  local path = git_target()
+  local commit
   if ft == "fugitiveblame" or ft == "fugitive" or ft == "git" then
-    commit = vim.fn.expand("<cword>")
-    vim.cmd("close!")
-    prev = commit .. "~1"
-  else
-    prev = "HEAD"
-    commit = "."
-  end
-  if ft == "oil" then
-    local path = git_target()
-    if vim.fn.isdirectory(path) == 0 then
-      vim.cmd("split " .. vim.fn.fnameescape(path))
-      vim.cmd("Gvdiffsplit " .. prev)
+    local word = vim.fn.expand("<cword>")
+    commit = word:match("^%x%x%x%x%x%x%x+$") or vim.api.nvim_get_current_line():match("%f[%x]%x%x%x%x%x%x%x+%f[^%x]")
+    if not commit then
+      vim.notify("No commit under the cursor", vim.log.levels.WARN)
       return
     end
-  elseif not is_dir_buf() then
+    vim.cmd("close!")
+  end
+  local prev = commit and commit .. "~1" or "HEAD"
+
+  if not is_dir(path) then
+    vim.cmd("edit " .. vim.fn.fnameescape(path))
+    if commit then
+      vim.cmd("Gedit " .. commit .. ":%")
+    end
     vim.cmd("Gvdiffsplit " .. prev)
     return
   end
-  local git_root = vim.fn.FugitiveWorkTree()
-  if git_root == "" then
-    vim.notify("Not a git repository", vim.log.levels.WARN)
+
+  local gitdir = vim.fn.FugitiveExtractGitDir(path)
+  if gitdir == "" then
+    vim.notify("Not a git repository: " .. path, vim.log.levels.WARN)
     return
   end
-  local result = vim.fn.FugitiveExecute({ "diff", "--name-only", prev, commit })
-  if result.exit_status ~= 0 or #result.stdout == 0 then
+  local root = vim.fn.FugitiveWorkTree(gitdir)
+  local args = { "diff", "--name-only", prev }
+  if commit then
+    table.insert(args, commit)
+  end
+  vim.list_extend(args, { "--", path })
+  local result = vim.fn.FugitiveExecute(args, gitdir)
+  if result.exit_status ~= 0 or #result.stdout == 0 or result.stdout[1] == "" then
     vim.notify("No changed files found", vim.log.levels.INFO)
     return
   end
   local qflist = {}
   for _, fname in ipairs(result.stdout) do
     if fname ~= "" then
-      table.insert(qflist, { filename = git_root .. "/" .. fname, text = "changed in " .. commit })
+      table.insert(qflist, { filename = root .. "/" .. fname, text = "changed in " .. (commit or "work tree") })
     end
   end
   vim.fn.setqflist(qflist, "r")
