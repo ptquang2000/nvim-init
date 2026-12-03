@@ -12,6 +12,6 @@ treesitter.install({
 	"query",
 	"markdown",
 	"markdown_inline",
-	"latex",
+	"typst",
 	"python",
 })

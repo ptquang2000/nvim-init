@@ -1,5 +1,11 @@
 require("custom.pack")
 
+vim.g.preview = {
+  typst = {
+    open = { "sioyek", "--instance-name", "preview", "--nofocus" },
+  },
+}
+
 vim.pack.add({
   { src = "https://github.com/sainnhe/gruvbox-material.git" },
 
@@ -18,6 +24,8 @@ vim.pack.add({
     src = "https://github.com/nvim-treesitter/nvim-treesitter.git",
     version = "main",
   },
+
+  { src = "https://github.com/barrettruth/preview.nvim.git" },
 
   { src = "https://github.com/tpope/vim-fugitive.git" },
 
