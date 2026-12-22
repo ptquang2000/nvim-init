@@ -6,6 +6,9 @@ vim.g.preview = {
   },
 }
 
+-- Off until <F5> (custom/preview.lua).
+vim.g.render_markdown_config = { enabled = false }
+
 vim.pack.add({
   { src = "https://github.com/sainnhe/gruvbox-material.git" },
 
@@ -26,7 +29,7 @@ vim.pack.add({
   },
 
   { src = "https://github.com/barrettruth/preview.nvim.git" },
-  { src = "https://github.com/brianhuster/live-preview.nvim.git" },
+  { src = "https://github.com/MeanderingProgrammer/render-markdown.nvim.git" },
 
   { src = "https://github.com/tpope/vim-fugitive.git" },
 
