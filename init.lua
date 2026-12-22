@@ -4,6 +4,7 @@ vim.g.preview = {
   typst = {
     open = { "sioyek", "--instance-name", "preview", "--nofocus" },
   },
+  github = true,
 }
 
 vim.pack.add({
