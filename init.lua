@@ -4,7 +4,6 @@ vim.g.preview = {
   typst = {
     open = { "sioyek", "--instance-name", "preview", "--nofocus" },
   },
-  github = true,
 }
 
 vim.pack.add({
@@ -27,6 +26,7 @@ vim.pack.add({
   },
 
   { src = "https://github.com/barrettruth/preview.nvim.git" },
+  { src = "https://github.com/brianhuster/live-preview.nvim.git" },
 
   { src = "https://github.com/tpope/vim-fugitive.git" },
 
