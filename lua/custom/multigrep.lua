@@ -29,10 +29,10 @@ local live_multigrep = function(opts)
         end
       end
 
-      return vim.iter({
+      return vim.list_extend(
         args,
-        { "--color=never", "--no-heading", "--with-filename", "--line-number", "--column", "--smart-case", "--hidden", "--no-ignore" },
-      }):flatten(math.huge):totable()
+        { "--color=never", "--no-heading", "--with-filename", "--line-number", "--column", "--smart-case", "--hidden", "--no-ignore" }
+      )
     end,
     entry_maker = make_entry.gen_from_vimgrep(opts),
     cwd = opts.cwd,
