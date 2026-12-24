@@ -1,4 +1,6 @@
-require("oil").setup({
+local oil = require("oil")
+
+oil.setup({
 	default_file_explorer = true,
 	view_options = {
 		show_hidden = true,
@@ -19,3 +21,15 @@ require("oil").setup({
 		["g."] = "actions.toggle_hidden",
 	},
 })
+
+local M = {}
+
+function M.current_dir()
+	if vim.bo.filetype ~= "oil" then
+		return nil
+	end
+	local ok, dir = pcall(oil.get_current_dir)
+	return ok and dir or nil
+end
+
+return M

@@ -27,7 +27,16 @@ stub("blink.cmp", {
   end,
   setup = noop,
 })
-stub("oil", { setup = noop, open = noop, get_current_dir = function() return nil end })
+local oil_opens = {}
+stub("oil", {
+  setup = noop,
+  open = function(path)
+    table.insert(oil_opens, path)
+  end,
+  get_current_dir = function()
+    return vim.o.filetype == "oil" and vim.g.test_oil_dir or nil
+  end,
+})
 stub("nvim-treesitter", { setup = noop, install = noop })
 stub("harpoon", {
   setup = noop,
@@ -104,6 +113,9 @@ vim.fn.stdpath = function(what)
   return orig_stdpath(what)
 end
 vim.cmd.colorscheme = noop
+vim.fn.FugitiveExtractGitDir = function()
+  return ""
+end
 vim.fn.has = function(feature)
   return (feature == target_os or feature == "win32" and target_os == "win32") and 1 or 0
 end
@@ -164,6 +176,21 @@ eq(find_map("n", "<C-k>").desc, "Harpoon: Select 2", "harpoon select 2 desc")
 find_map("n", "<leader>fg")
 find_map("n", "<leader>gd")
 find_map("n", "<leader>gg")
+
+-- Explorer opens the parent of the oil directory or the current directory.
+local explorer = find_map("n", "<leader>e")
+vim.g.test_oil_dir = vim.fn.getcwd() .. "/child"
+vim.o.filetype = "oil"
+explorer.rhs()
+vim.o.filetype = ""
+explorer.rhs()
+eq(#oil_opens, 2, "oil open calls")
+eq(vim.fs.normalize(oil_opens[1]), vim.fs.normalize(vim.fn.getcwd()), "oil parent dir")
+eq(
+  vim.fs.normalize(oil_opens[2]),
+  vim.fs.normalize(vim.fn.fnamemodify(vim.fn.getcwd(), ":h")),
+  "fallback parent dir"
+)
 
 -- Sessionizer popup chooses the platform command.
 local popup = find_map("n", "<C-f>")

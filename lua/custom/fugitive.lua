@@ -1,11 +1,7 @@
 vim.api.nvim_create_autocmd("FileType", {
   pattern = "oil",
   callback = function()
-    local ok, oil = pcall(require, "oil")
-    if not ok or not oil.get_current_dir then
-      return
-    end
-    local dir = oil.get_current_dir()
+    local dir = require("custom.oil").current_dir()
     if dir then
       vim.b.git_dir = vim.fn.FugitiveExtractGitDir(dir)
     end
@@ -47,11 +43,8 @@ local function browser_target()
   local ft = vim.bo.filetype
   local dir, name
   if ft == "oil" then
-    local ok, oil = pcall(require, "oil")
-    if not ok then
-      return nil
-    end
-    dir = oil.get_current_dir()
+    local oil = require("custom.oil")
+    dir = oil.current_dir()
     local entry = oil.get_cursor_entry()
     name = entry and entry.type == "file" and entry.name or nil
   else

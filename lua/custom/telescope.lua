@@ -28,7 +28,7 @@ local function git_cwd()
   if file ~= nil then
     local dir
     if vim.bo.filetype == "oil" then
-      dir = require("oil").get_current_dir() or vim.fn.expand("%:p"):gsub("[/\\]$", "")
+      dir = require("custom.oil").current_dir() or vim.fn.expand("%:p"):gsub("[/\\]$", "")
     elseif file:match("^fugitive://") then
       local git_dir = file:match("^fugitive://(.-)//") or vim.b.fugitive_repo
       dir = git_dir and

@@ -4,10 +4,7 @@ vim.g.have_nerd_font = true
 
 vim.keymap.set("n", "<Esc>", "<cmd>nohlsearch<CR>", { desc = "[<Esc>] Clear search highlights" })
 vim.keymap.set("n", "<leader>e", function()
-  local dir = vim.fn.expand("%:p")
-  if vim.bo.filetype == "oil" then
-    dir = require("oil").get_current_dir() or dir
-  end
+  local dir = require("custom.oil").current_dir() or vim.fn.expand("%:p")
   if dir == "" then
     dir = vim.fn.getcwd()
   end
