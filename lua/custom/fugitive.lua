@@ -91,12 +91,20 @@ local function is_dir(path)
   return vim.fn.isdirectory(path) == 1
 end
 
--- Run :Git in the repository that holds `path`, and remember the target in
--- the buffer the command opens.
-local function git_on(path, args)
+local function git_dir_for(path)
   local gitdir = vim.fn.FugitiveExtractGitDir(path)
   if gitdir == "" then
     vim.notify("Not a git repository: " .. path, vim.log.levels.WARN)
+    return nil
+  end
+  return gitdir
+end
+
+-- Run :Git in the repository that holds `path`, and remember the target in
+-- the buffer the command opens.
+local function git_on(path, args)
+  local gitdir = git_dir_for(path)
+  if not gitdir then
     return
   end
   local cmd = vim.fn["fugitive#Command"](vim.fn.line("."), -1, 0, 0, "", args, gitdir)
@@ -177,9 +185,8 @@ vim.keymap.set("n", "<leader>gd", function()
     return
   end
 
-  local gitdir = vim.fn.FugitiveExtractGitDir(path)
-  if gitdir == "" then
-    vim.notify("Not a git repository: " .. path, vim.log.levels.WARN)
+  local gitdir = git_dir_for(path)
+  if not gitdir then
     return
   end
   local root = vim.fn.FugitiveWorkTree(gitdir)

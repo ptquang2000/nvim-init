@@ -58,7 +58,13 @@ stub("telescope.builtin", {
   git_branches = noop,
 })
 stub("telescope.pickers", { new = function() return { find = noop } end })
-stub("telescope.finders", { new_async_job = noop })
+local multigrep_finder
+stub("telescope.finders", {
+  new_async_job = function(opts)
+    multigrep_finder = opts
+    return opts
+  end,
+})
 stub("telescope.make_entry", { gen_from_vimgrep = noop })
 stub("telescope.config", { values = { grep_previewer = noop } })
 stub("telescope.sorters", { empty = noop })
@@ -191,6 +197,17 @@ eq(
   vim.fs.normalize(vim.fn.fnamemodify(vim.fn.getcwd(), ":h")),
   "fallback parent dir"
 )
+
+-- Multigrep builds an rg command from the prompt.
+find_map("n", "<leader>fg").rhs({})
+eq(multigrep_finder.command_generator(""), nil, "empty multigrep prompt")
+local rg = multigrep_finder.command_generator("foo, *.lua")
+eq(rg[1], "rg", "multigrep binary")
+eq(rg[2], "--regexp", "multigrep regexp flag")
+eq(rg[3], "foo", "multigrep pattern")
+eq(rg[4], "--glob", "multigrep glob flag")
+eq(rg[5], "*.lua", "multigrep glob")
+eq(rg[#rg], "--no-ignore", "multigrep last flag")
 
 -- Sessionizer popup chooses the platform command.
 local popup = find_map("n", "<C-f>")
