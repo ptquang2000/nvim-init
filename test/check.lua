@@ -155,12 +155,14 @@ end
 
 -- Core keymaps and directories.
 eq(vim.g.mapleader, " ", "mapleader")
+eq(vim.o.number, true, "number")
 eq(vim.o.relativenumber, true, "relativenumber")
 eq(vim.o.tabstop, 2, "tabstop")
-find_map("n", "<leader>ff")
+eq(find_map("n", "<leader>ff").desc, "Telescope: [F]ind [F]iles", "telescope desc")
+eq(find_map("n", "<leader>a").desc, "Harpoon: [A]dd", "harpoon desc")
+eq(find_map("n", "<C-k>").desc, "Harpoon: Select 2", "harpoon select 2 desc")
 find_map("n", "<leader>fg")
 find_map("n", "<leader>gd")
-find_map("n", "<leader>a")
 find_map("n", "<leader>gg")
 
 -- Sessionizer popup chooses the platform command.

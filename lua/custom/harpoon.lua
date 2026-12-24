@@ -1,10 +1,7 @@
 local harpoon = require("harpoon")
 harpoon.setup()
 
-local map = function(keys, func, desc, mode)
-	mode = mode or "n"
-	vim.keymap.set(mode, keys, func, { desc = "Harpoon: " .. desc })
-end
+local map = require("custom.keymap").prefixed("Harpoon: ")
 
 map("<leader>a", function()
 	harpoon:list():add()
@@ -17,7 +14,7 @@ map("<C-j>", function()
 end, "Select 1")
 map("<C-k>", function()
 	harpoon:list():select(2)
-end, "Select 1")
+end, "Select 2")
 map("<C-l>", function()
 	harpoon:list():select(3)
 end, "Select 3")

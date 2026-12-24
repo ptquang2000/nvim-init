@@ -21,10 +21,7 @@ telescope.setup({
 
 telescope.load_extension("fzf")
 
-local map = function(keys, func, desc, mode)
-  mode = mode or "n"
-  vim.keymap.set(mode, keys, func, { desc = "Telescope: " .. desc })
-end
+local map = require("custom.keymap").prefixed("Telescope: ")
 
 local function git_cwd()
   local file = vim.api.nvim_buf_get_name(0)
