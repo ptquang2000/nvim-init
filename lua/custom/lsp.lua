@@ -1,5 +1,6 @@
 require("mason").setup()
 
+local platform = require("custom.platform")
 local capabilities =
     require("blink.cmp").get_lsp_capabilities()
 
@@ -63,6 +64,22 @@ for _, name in ipairs(ensure_installed) do
   if servers[name] then
     vim.lsp.config(name, servers[name])
   end
+end
+
+if platform.clangd then
+  vim.lsp.config("clangd", {
+    cmd = {
+      "clangd",
+      "--background-index",
+      "--completion-style=detailed",
+      "--function-arg-placeholders=false",
+      "--clang-tidy",
+      "--query-driver=" .. platform.clangd.query_driver,
+    },
+    filetypes = platform.clangd.filetypes,
+    root_markers = platform.clangd.root_markers,
+    capabilities = capabilities,
+  })
 end
 
 require("mason-lspconfig").setup({
