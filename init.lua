@@ -1,14 +1,5 @@
 require("custom.pack")
 
-vim.g.preview = {
-  typst = {
-    open = { "sioyek", "--instance-name", "preview", "--nofocus" },
-  },
-}
-
--- Off until <F5> (custom/preview.lua).
-vim.g.render_markdown_config = { enabled = false }
-
 vim.pack.add({
   { src = "https://github.com/sainnhe/gruvbox-material.git" },
 

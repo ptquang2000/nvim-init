@@ -11,6 +11,8 @@ if vim.fn.has("win32") == 1 then
     "-File",
     vim.fn.expand("$USERPROFILE") .. "/Documents/PowerShell/psmux-sessionizer.ps1",
   })
+  -- Scoop's sioyek 2.0.0 has no --instance-name.
+  M.preview_open = { "sioyek", "--new-window", "--nofocus" }
   -- Outside a vcvars shell clangd needs the MSVC cl.exe path to find includes.
   M.clangd = {
     query_driver = "C:/Program Files/Microsoft Visual Studio/**/cl.exe",
@@ -20,6 +22,7 @@ if vim.fn.has("win32") == 1 then
   }
 else
   M.popup_name = "tmux"
+  M.preview_open = { "sioyek", "--instance-name", "preview", "--nofocus" }
   M.popup = vim.list_extend({ "tmux" }, popup_args)
   table.insert(M.popup, vim.fn.expand("~/.config/tmux-sessionizer/scripts/tmux-sessionizer"))
   if vim.fn.has("mac") == 1 then

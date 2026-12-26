@@ -1,3 +1,15 @@
+local platform = require("custom.platform")
+
+-- Both plugins read these globals when they load, which is after init.lua.
+vim.g.preview = {
+  typst = {
+    open = platform.preview_open,
+  },
+}
+
+-- Off until <F5>.
+vim.g.render_markdown_config = { enabled = false }
+
 local group = vim.api.nvim_create_augroup("custom-preview", { clear = true })
 
 vim.api.nvim_create_autocmd("FileType", {
