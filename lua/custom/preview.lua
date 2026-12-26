@@ -7,8 +7,16 @@ vim.g.preview = {
   },
 }
 
--- Off until <F5>.
-vim.g.render_markdown_config = { enabled = false }
+-- On when a file opens; <F5> toggles it. A buffer with no file (an LSP hover, a picker) stays as it is.
+vim.g.render_markdown_config = {
+  enabled = true,
+  ignore = function(buf)
+    return vim.bo[buf].buftype ~= ""
+  end,
+  -- Keep the cursor line rendered too: the plugin's own marks, then the syntax that Neovim conceals.
+  anti_conceal = { enabled = false },
+  win_options = { concealcursor = { rendered = "nc" } },
+}
 
 local group = vim.api.nvim_create_augroup("custom-preview", { clear = true })
 
@@ -127,18 +135,8 @@ for key, action in pairs({ ["="] = "toggle", [">"] = "open", ["<"] = "close" }) 
   })
 end
 
-local function toggle_markdown()
-  local buf = vim.api.nvim_get_current_buf()
-  vim.cmd("RenderMarkdown buf_toggle")
-  vim.b.markdown_preview = not vim.b.markdown_preview
-  for _, k in ipairs(preview_keys) do
-    if vim.b.markdown_preview then
-      vim.keymap.set(k[1], k[2], k[3], { buffer = buf, nowait = true, desc = "[Preview] " .. k[4] })
-    else
-      vim.keymap.del(k[1], k[2], { buffer = buf })
-    end
-  end
-  -- A file with no folds of its own folds at its headings, all open.
+-- A file with no folds of its own folds at its headings, all open.
+local function set_folds()
   if vim.b.markdown_preview and vim.wo.foldmethod == "manual" then
     vim.wo[0][0].foldmethod = "expr"
     vim.wo[0][0].foldexpr = "v:lua.vim.treesitter.foldexpr()"
@@ -146,13 +144,44 @@ local function toggle_markdown()
   end
 end
 
+local function set_keys(buf, on)
+  if on == (vim.b[buf].markdown_preview or false) then
+    return
+  end
+  vim.b[buf].markdown_preview = on
+  for _, k in ipairs(preview_keys) do
+    if on then
+      vim.keymap.set(k[1], k[2], k[3], { buffer = buf, nowait = true, desc = "[Preview] " .. k[4] })
+    else
+      vim.keymap.del(k[1], k[2], { buffer = buf })
+    end
+  end
+end
+
+local function toggle_markdown()
+  local on = not vim.b.markdown_preview
+  vim.cmd("RenderMarkdown " .. (on and "buf_enable" or "buf_disable"))
+  set_keys(0, on)
+  set_folds()
+end
+
 vim.api.nvim_create_autocmd("FileType", {
   group = group,
   pattern = "markdown",
   callback = function(args)
+    if vim.bo[args.buf].buftype ~= "" then
+      return
+    end
     vim.keymap.set("n", "<F5>", toggle_markdown, {
       buffer = args.buf,
       desc = "[F5] Toggle Markdown preview",
     })
+    -- Only the first time: a reload (:e) keeps the choice of <F5>.
+    if vim.b[args.buf].markdown_preview == nil then
+      set_keys(args.buf, true)
+    end
   end,
 })
+
+-- After the modeline, which can set the folds of the file.
+vim.api.nvim_create_autocmd("BufWinEnter", { group = group, callback = set_folds })
