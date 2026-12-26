@@ -24,6 +24,7 @@ vim.o.termguicolors = true
 vim.o.signcolumn = "yes"
 vim.o.scrolloff = 8
 vim.o.winborder = "rounded"
+vim.o.splitright = true
 
 -- file
 vim.o.swapfile = false
