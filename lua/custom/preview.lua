@@ -31,11 +31,13 @@ vim.api.nvim_create_autocmd("FileType", {
   end,
 })
 
--- The keys of the fugitive status window, in a Markdown buffer while its preview is on:
+-- The keys of the fugitive status window, in a Markdown buffer while its preview is on. Its g keys start
+-- with m here, so that gO stays the table of contents of Neovim:
 --   =  >  <        toggle, open, close the fold (also on the line above it, and in visual mode)
 --   )  (           next, previous item or heading
---   <CR>  o  gO  O open the path on the line: here, split, vertical split, tab. <CR> also opens a fold or a link
---   gq             close the buffer
+--   <CR>  o  mO  O open the path on the line: here, split, vertical split, tab. <CR> also opens a fold or a link
+--   mq             close the buffer
+--   m?             show these keys
 
 -- The line whose fold belongs to `l`: with indent folds, a list item is the line above its fold.
 local function fold_line(l)
@@ -116,11 +118,12 @@ local preview_keys = {
   { "n", "(", function() item(-1) end, "Previous item" },
   { "n", "<CR>", enter, "Open the path, link or fold" },
   { "n", "o", open_in("<C-w>F"), "Open the path in a split" },
-  { "n", "gO", open_in("<C-w>F<C-w>L"), "Open the path in a vertical split" },
+  { "n", "mO", open_in("<C-w>F<C-w>L"), "Open the path in a vertical split" },
   { "n", "O", open_in("<C-w>gF"), "Open the path in a tab" },
-  { "n", "gq", "<cmd>bdelete<CR>", "Close" },
+  { "n", "mq", "<cmd>bdelete<CR>", "Close" },
 }
-for key, action in pairs({ ["="] = "toggle", [">"] = "open", ["<"] = "close" }) do
+for _, f in ipairs({ { "=", "toggle" }, { ">", "open" }, { "<", "close" } }) do
+  local key, action = f[1], f[2]
   table.insert(preview_keys, {
     { "n", "x" },
     key,
@@ -134,6 +137,18 @@ for key, action in pairs({ ["="] = "toggle", [">"] = "open", ["<"] = "close" }) 
     "Fold: " .. action,
   })
 end
+
+-- The window closes when the cursor moves.
+local function show_keys()
+  local lines = {}
+  for _, k in ipairs(preview_keys) do
+    table.insert(lines, ("%-5s %s"):format(k[2], k[4]))
+  end
+  table.insert(lines, "gO    Table of contents")
+  table.insert(lines, "<F5>  Toggle the preview")
+  vim.lsp.util.open_floating_preview(lines, "", { border = "rounded", title = " Preview keys ", focusable = false })
+end
+table.insert(preview_keys, { "n", "m?", show_keys, "Show these keys" })
 
 -- A file with no folds of its own folds at its headings, all open.
 local function set_folds()
