@@ -36,6 +36,9 @@ stub("oil", {
   get_current_dir = function()
     return vim.o.filetype == "oil" and vim.g.test_oil_dir or nil
   end,
+  get_cursor_entry = function()
+    return { name = "init.lua", type = "file" }
+  end,
 })
 stub("nvim-treesitter", { setup = noop, install = noop })
 stub("harpoon", {
@@ -182,6 +185,9 @@ eq(find_map("n", "<C-k>").desc, "Harpoon: Select 2", "harpoon select 2 desc")
 find_map("n", "<leader>fg")
 find_map("n", "<leader>gd")
 find_map("n", "<leader>gg")
+
+-- The git maps read the file under the cursor through custom.oil.
+eq(require("custom.oil").get_cursor_entry().name, "init.lua", "oil cursor entry")
 
 -- Explorer opens the parent of the oil directory or the current directory.
 local explorer = find_map("n", "<leader>e")

@@ -22,7 +22,7 @@ oil.setup({
 	},
 })
 
-local M = {}
+local M = { get_cursor_entry = oil.get_cursor_entry }
 
 function M.current_dir()
 	if vim.bo.filetype ~= "oil" then
