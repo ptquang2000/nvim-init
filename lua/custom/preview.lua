@@ -23,11 +23,134 @@ vim.api.nvim_create_autocmd("FileType", {
   end,
 })
 
+-- The keys of the fugitive status window, in a Markdown buffer while its preview is on:
+--   =  >  <        toggle, open, close the fold (also on the line above it, and in visual mode)
+--   )  (           next, previous item or heading
+--   <CR>  o  gO  O open the path on the line: here, split, vertical split, tab. <CR> also opens a fold or a link
+--   gq             close the buffer
+
+-- The line whose fold belongs to `l`: with indent folds, a list item is the line above its fold.
+local function fold_line(l)
+  if vim.fn.foldlevel(l) == 0 and vim.fn.foldlevel(l + 1) > 0 then
+    return l + 1
+  end
+  return vim.fn.foldlevel(l) > 0 and l or nil
+end
+
+local function fold(action, first, last)
+  -- Indented text (a wrapped line) is a fold in the fold of its item: close and open them as one.
+  local indent = vim.wo.foldmethod == "indent"
+  local l = first
+  while l <= last do
+    local at = fold_line(l)
+    if at then
+      local closed = vim.fn.foldclosed(at) ~= -1
+      if not closed then
+        vim.cmd(at .. "foldclose" .. (indent and "!" or ""))
+      end
+      local start, stop = vim.fn.foldclosed(at), vim.fn.foldclosedend(at)
+      if action == "open" or (action == "toggle" and closed) then
+        vim.cmd(at .. "foldopen!")
+      elseif first == last then
+        vim.api.nvim_win_set_cursor(0, { indent and math.max(start - 1, 1) or start, 0 })
+      end
+      l = math.max(stop, l)
+    end
+    l = l + 1
+  end
+end
+
+local function item(step)
+  for _ = 1, vim.v.count1 do
+    local l = vim.fn.line(".") + step
+    while l >= 1 and l <= vim.fn.line("$") do
+      local closed = vim.fn.foldclosed(l)
+      if (closed == -1 or closed == l) and vim.fn.getline(l):match("^[-*+#]+ ") then
+        vim.api.nvim_win_set_cursor(0, { l, 0 })
+        break
+      end
+      l = l + step
+    end
+  end
+end
+
+-- Run `keys` on the path under the cursor, else on the last word of the line, so that any place on the line is good.
+local function open_path(keys)
+  if vim.fn.findfile(vim.fn.expand("<cfile>")) == "" then
+    vim.fn.cursor(0, vim.fn.col("$"))
+    vim.fn.search([[\%(^\|\s\)\zs\S\+$]], "bc", vim.fn.line("."))
+  end
+  return pcall(vim.cmd, "normal! " .. vim.keycode(keys))
+end
+
+local function open_in(keys)
+  return function()
+    if not open_path(keys) then
+      vim.notify("No file on this line", vim.log.levels.WARN)
+    end
+  end
+end
+
+local function enter()
+  local l = vim.fn.line(".")
+  local target = vim.fn.expand("<cfile>")
+  if vim.fn.foldclosed(l) ~= -1 then
+    fold("open", l, l)
+  elseif target:match("^https?://") then
+    vim.ui.open(target)
+  elseif not open_path("gF") then
+    fold("toggle", l, l)
+  end
+end
+
+local preview_keys = {
+  { "n", ")", function() item(1) end, "Next item" },
+  { "n", "(", function() item(-1) end, "Previous item" },
+  { "n", "<CR>", enter, "Open the path, link or fold" },
+  { "n", "o", open_in("<C-w>F"), "Open the path in a split" },
+  { "n", "gO", open_in("<C-w>F<C-w>L"), "Open the path in a vertical split" },
+  { "n", "O", open_in("<C-w>gF"), "Open the path in a tab" },
+  { "n", "gq", "<cmd>bdelete<CR>", "Close" },
+}
+for key, action in pairs({ ["="] = "toggle", [">"] = "open", ["<"] = "close" }) do
+  table.insert(preview_keys, {
+    { "n", "x" },
+    key,
+    function()
+      local a, b = vim.fn.line("v"), vim.fn.line(".")
+      if vim.fn.mode() ~= "n" then
+        vim.api.nvim_feedkeys(vim.keycode("<Esc>"), "nx", false)
+      end
+      fold(action, math.min(a, b), math.max(a, b))
+    end,
+    "Fold: " .. action,
+  })
+end
+
+local function toggle_markdown()
+  local buf = vim.api.nvim_get_current_buf()
+  vim.cmd("RenderMarkdown buf_toggle")
+  vim.b.markdown_preview = not vim.b.markdown_preview
+  for _, k in ipairs(preview_keys) do
+    if vim.b.markdown_preview then
+      vim.keymap.set(k[1], k[2], k[3], { buffer = buf, nowait = true, desc = "[Preview] " .. k[4] })
+    else
+      vim.keymap.del(k[1], k[2], { buffer = buf })
+    end
+  end
+  -- A file with no folds of its own folds at its headings, all open.
+  if vim.b.markdown_preview and vim.wo.foldmethod == "manual" then
+    vim.wo[0][0].foldmethod = "expr"
+    vim.wo[0][0].foldexpr = "v:lua.vim.treesitter.foldexpr()"
+    vim.wo[0][0].foldlevel = 99
+  end
+end
+
 vim.api.nvim_create_autocmd("FileType", {
   group = group,
   pattern = "markdown",
   callback = function(args)
-    vim.keymap.set("n", "<F5>", "<cmd>RenderMarkdown buf_toggle<CR>", {
+    vim.keymap.set("n", "<F5>", toggle_markdown, {
       buffer = args.buf,
       desc = "[F5] Toggle Markdown preview",
     })
