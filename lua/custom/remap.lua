@@ -15,6 +15,9 @@ vim.keymap.set("n", "<C-d>", "<C-d>zz", { desc = "[<C-d>] Scroll down and center
 vim.keymap.set("n", "<C-u>", "<C-u>zz", { desc = "[<C-u>] Scroll up and center" })
 vim.keymap.set("n", "n", "nzzzv", { desc = "[N]ext search result (centered)" })
 vim.keymap.set("n", "N", "Nzzzv", { desc = "[N]ext search result (backwards)" })
+for _, key in ipairs({ "<C-w>f", "<C-w><C-f>" }) do
+  vim.keymap.set("n", key, "<cmd>vertical wincmd f<CR>", { desc = "[<C-w>f] Open file under cursor in a vertical split" })
+end
 vim.keymap.set("n", "J", "mzJ`z", { desc = "[J]oin lines (keep cursor)" })
 vim.keymap.set("v", "J", ":m '>+1<CR>gv=gv", { desc = "[J] Move selection down" })
 vim.keymap.set("v", "K", ":m '<-2<CR>gv=gv", { desc = "[K] Move selection up" })
