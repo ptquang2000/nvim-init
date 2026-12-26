@@ -24,7 +24,7 @@ else
   M.popup_name = "tmux"
   M.preview_open = { "sioyek", "--instance-name", "preview", "--nofocus" }
   M.popup = vim.list_extend({ "tmux" }, popup_args)
-  table.insert(M.popup, vim.fn.expand("~/.config/tmux-sessionizer/scripts/tmux-sessionizer"))
+  table.insert(M.popup, vim.fn.expand("~/.config/tmux/tmux-sessionizer"))
   if vim.fn.has("mac") == 1 then
     -- Mason's clangd cannot find the macOS SDK without querying Apple's clang.
     M.clangd = {
